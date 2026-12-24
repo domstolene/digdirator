@@ -122,7 +122,7 @@ const (
 
 	DigDirAdminSignerBackend  = "digdir.admin.signer-backend" // "gcpkms" (default) | "vault"
 	DigDirAdminVaultAddress   = "digdir.admin.vault.address"
-	DigDirAdminVaultToken     = "digdir.admin.vault.token" // dev-server only; use Kubernetes auth in production
+	DigDirAdminVaultToken     = "digdir.admin.vault.token" // static-token authentication only; Kubernetes authentication is not implemented
 	DigDirAdminVaultMountPath  = "digdir.admin.vault.mount-path"
 	DigDirAdminVaultKeyName    = "digdir.admin.vault.key-name"
 	DigDirAdminVaultKeyVersion = "digdir.admin.vault.key-version" // must match the key version used to generate cert-chain; Transit does not default to "latest" here on purpose
