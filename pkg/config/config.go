@@ -55,10 +55,11 @@ type Admin struct {
 }
 
 type Vault struct {
-	Address   string `json:"address"`
-	Token     string `json:"token"`
-	MountPath string `json:"mount-path"`
-	KeyName   string `json:"key-name"`
+	Address    string `json:"address"`
+	Token      string `json:"token"`
+	MountPath  string `json:"mount-path"`
+	KeyName    string `json:"key-name"`
+	KeyVersion int    `json:"key-version"`
 }
 
 type IDPorten struct {
@@ -122,8 +123,9 @@ const (
 	DigDirAdminSignerBackend  = "digdir.admin.signer-backend" // "gcpkms" (default) | "vault"
 	DigDirAdminVaultAddress   = "digdir.admin.vault.address"
 	DigDirAdminVaultToken     = "digdir.admin.vault.token" // dev-server only; use Kubernetes auth in production
-	DigDirAdminVaultMountPath = "digdir.admin.vault.mount-path"
-	DigDirAdminVaultKeyName   = "digdir.admin.vault.key-name"
+	DigDirAdminVaultMountPath  = "digdir.admin.vault.mount-path"
+	DigDirAdminVaultKeyName    = "digdir.admin.vault.key-name"
+	DigDirAdminVaultKeyVersion = "digdir.admin.vault.key-version" // must match the key version used to generate cert-chain; Transit does not default to "latest" here on purpose
 )
 
 func init() {
@@ -156,6 +158,7 @@ func init() {
 	flag.String(DigDirAdminVaultToken, "", "Vault token used to authenticate against Vault. Intended for local/dev use only.")
 	flag.String(DigDirAdminVaultMountPath, "transit", "Mount path of the Vault transit secrets engine.")
 	flag.String(DigDirAdminVaultKeyName, "", "Name of the Vault transit key used to sign JWT assertion. Required if signer-backend is \"vault\".")
+	flag.Int(DigDirAdminVaultKeyVersion, 0, "Version of the Vault transit key used to sign JWT assertion. Must match the key version whose public key is embedded in cert-chain; there is no \"latest version\" default. Required if signer-backend is \"vault\".")
 
 	flag.String(DigDirCommonClientName, "ARBEIDS- OG VELFERDSETATEN", "Default name for all provisioned clients. Appears in the login prompt for ID-porten.")
 	flag.String(DigDirCommonClientURI, "https://www.nav.no", "Default client URI for all provisioned clients. Appears in the back-button for the login prompt for ID-porten.")

@@ -15,12 +15,25 @@ import (
 var _ ByteSigner = (*VaultByteSigner)(nil)
 
 type VaultByteSigner struct {
-	Client    *vaultapi.Logical
-	KeyName   string // Transit key name
-	MountPath string // e.g. "transit" (configurable, since dev vs. prod mounts differ)
+	Client     *vaultapi.Logical
+	KeyName    string // Transit key name
+	KeyVersion int    // Transit key version that corresponds to the certificate's public key
+	MountPath  string // e.g. "transit" (configurable, since dev vs. prod mounts differ)
 }
 
-func NewVaultSigner(ctx context.Context, addr, token, mountPath, keyName string, pemChain []byte) (jose.Signer, error) {
+// NewVaultSigner builds a signer backed by Vault's Transit secrets engine.
+//
+// keyVersion MUST be pinned to the Transit key version whose public key matches the
+// certificate in pemChain. Transit keys can be rotated to a new version at any time;
+// signing with "whatever the latest version is" would silently start producing
+// signatures that don't verify against the x5c certificate advertised in the JWT header,
+// breaking DigDir authentication in a way that's hard to diagnose. There is deliberately
+// no "use latest version" default here.
+func NewVaultSigner(ctx context.Context, addr, token, mountPath, keyName string, keyVersion int, pemChain []byte) (jose.Signer, error) {
+	if keyVersion < 1 {
+		return nil, fmt.Errorf("vault key version must be >= 1 (got %d); it must be pinned to the version matching the supplied certificate", keyVersion)
+	}
+
 	certs, err := crypto.ConvertPEMChainToX509Chain(pemChain)
 	if err != nil {
 		return nil, fmt.Errorf("converting PEM cert chain to X509 cert chain: %w", err)
@@ -49,9 +62,10 @@ func NewVaultSigner(ctx context.Context, addr, token, mountPath, keyName string,
 	return ConfigurableSigner{
 		SignerOptions: opts,
 		ByteSigner: VaultByteSigner{
-			Client:    client.Logical(),
-			KeyName:   keyName,
-			MountPath: mountPath,
+			Client:     client.Logical(),
+			KeyName:    keyName,
+			KeyVersion: keyVersion,
+			MountPath:  mountPath,
 		},
 	}, nil
 }
@@ -64,6 +78,7 @@ func (v VaultByteSigner) SignBytes(payload []byte) ([]byte, error) {
 		"prehashed":           true,
 		"hash_algorithm":      "sha2-256",
 		"signature_algorithm": "pkcs1v15",
+		"key_version": v.KeyVersion,
 	}
 
 	path := fmt.Sprintf("%s/sign/%s", v.MountPath, v.KeyName)

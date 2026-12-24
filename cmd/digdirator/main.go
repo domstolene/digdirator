@@ -70,7 +70,7 @@ func run() error {
 	var jwtSigner jose.Signer
 	switch cfg.DigDir.Admin.SignerBackend {
 	case "vault":
-		jwtSigner, err = signer.NewVaultSigner(ctx, cfg.DigDir.Admin.Vault.Address, cfg.DigDir.Admin.Vault.Token, cfg.DigDir.Admin.Vault.MountPath, cfg.DigDir.Admin.Vault.KeyName, []byte(cfg.DigDir.Admin.CertChain))
+		jwtSigner, err = signer.NewVaultSigner(ctx, cfg.DigDir.Admin.Vault.Address, cfg.DigDir.Admin.Vault.Token, cfg.DigDir.Admin.Vault.MountPath, cfg.DigDir.Admin.Vault.KeyName, cfg.DigDir.Admin.Vault.KeyVersion, []byte(cfg.DigDir.Admin.CertChain))
 	default:
 		jwtSigner, err = signer.NewKmsSigner(ctx, cfg.DigDir.Admin.KMSKeyPath, []byte(cfg.DigDir.Admin.CertChain))
 	}
@@ -147,6 +147,11 @@ func setup(ctx context.Context) (*config.Config, error) {
 	switch cfg.DigDir.Admin.SignerBackend {
 	case "vault":
 		required = append(required, config.DigDirAdminVaultAddress, config.DigDirAdminVaultKeyName)
+		// KeyVersion is an int flag; cfg.Validate's presence check stringifies values, so an
+		// unset "0" would wrongly read as "present". Check it explicitly instead.
+		if cfg.DigDir.Admin.Vault.KeyVersion < 1 {
+			return nil, fmt.Errorf("%s must be set to a value >= 1 when signer-backend is \"vault\" (it must match the key version used to generate cert-chain)", config.DigDirAdminVaultKeyVersion)
+		}
 	case "gcpkms":
 		required = append(required, config.DigDirAdminKmsKeyPath)
 	default:
