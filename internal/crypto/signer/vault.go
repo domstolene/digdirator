@@ -41,6 +41,9 @@ func NewVaultSigner(ctx context.Context, addr, token, mountPath, keyName string,
 	if err != nil {
 		return nil, fmt.Errorf("creating vault client: %w", err)
 	}
+	if token == "" {
+		return nil, fmt.Errorf("vault token is required: Kubernetes authentication is not implemented")
+	}
 	client.SetToken(token)
 
 	return ConfigurableSigner{
