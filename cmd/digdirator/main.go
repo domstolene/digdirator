@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/go-logr/logr"
 	"github.com/nais/digdirator/controllers/ansattportenclient"
 	"github.com/nais/digdirator/controllers/common"
@@ -66,12 +67,19 @@ func run() error {
 		return fmt.Errorf("starting manager: %w", err)
 	}
 
-	kmsSigner, err := signer.NewKmsSigner(ctx, cfg.DigDir.Admin.KMSKeyPath, []byte(cfg.DigDir.Admin.CertChain))
-	if err != nil {
-		return fmt.Errorf("setting up kms signer: %w", err)
+	var jwtSigner jose.Signer
+	switch cfg.DigDir.Admin.SignerBackend {
+	case "vault":
+		jwtSigner, err = signer.NewVaultSigner(ctx, cfg.DigDir.Admin.Vault.Address, cfg.DigDir.Admin.Vault.Token, cfg.DigDir.Admin.Vault.MountPath, cfg.DigDir.Admin.Vault.KeyName, cfg.DigDir.Admin.Vault.KeyVersion, []byte(cfg.DigDir.Admin.CertChain))
+	default:
+		jwtSigner, err = signer.NewKmsSigner(ctx, cfg.DigDir.Admin.KMSKeyPath, []byte(cfg.DigDir.Admin.CertChain))
 	}
 
-	digdirClient, err := digdir.NewClient(cfg, http.DefaultClient, kmsSigner)
+	if err != nil {
+		return fmt.Errorf("setting up %s signer: %w", cfg.DigDir.Admin.SignerBackend, err)
+	}
+
+	digdirClient, err := digdir.NewClient(cfg, http.DefaultClient, jwtSigner)
 	if err != nil {
 		return fmt.Errorf("setting up digdir client: %w", err)
 	}
@@ -125,6 +133,7 @@ func setup(ctx context.Context) (*config.Config, error) {
 
 	cfg.Print([]string{
 		config.DigDirAdminCertChain,
+		config.DigDirAdminVaultToken,
 	})
 
 	required := []string{
@@ -132,8 +141,21 @@ func setup(ctx context.Context) (*config.Config, error) {
 		config.DigDirAdminBaseURL,
 		config.DigDirAdminClientID,
 		config.DigDirAdminCertChain,
-		config.DigDirAdminKmsKeyPath,
 		config.DigDirAdminScopes,
+	}
+
+	switch cfg.DigDir.Admin.SignerBackend {
+	case "vault":
+		required = append(required, config.DigDirAdminVaultAddress, config.DigDirAdminVaultKeyName)
+		// KeyVersion is an int flag; cfg.Validate's presence check stringifies values, so an
+		// unset "0" would wrongly read as "present". Check it explicitly instead.
+		if cfg.DigDir.Admin.Vault.KeyVersion < 1 {
+			return nil, fmt.Errorf("%s must be set to a value >= 1 when signer-backend is \"vault\" (it must match the key version used to generate cert-chain)", config.DigDirAdminVaultKeyVersion)
+		}
+	case "gcpkms":
+		required = append(required, config.DigDirAdminKmsKeyPath)
+	default:
+		return nil, fmt.Errorf("unsupported signer backend %q; expected gcpkms or vault", cfg.DigDir.Admin.SignerBackend)
 	}
 
 	if err = cfg.Validate(required); err != nil {

@@ -45,11 +45,21 @@ type DigDirCommon struct {
 }
 
 type Admin struct {
-	BaseURL    string `json:"base-url"`
-	ClientID   string `json:"client-id"`
-	CertChain  string `json:"cert-chain"`
-	KMSKeyPath string `json:"kms-key-path"`
-	Scopes     string `json:"scopes"`
+	BaseURL       string `json:"base-url"`
+	ClientID      string `json:"client-id"`
+	CertChain     string `json:"cert-chain"`
+	KMSKeyPath    string `json:"kms-key-path"`
+	Scopes        string `json:"scopes"`
+	SignerBackend string `json:"signer-backend"`
+	Vault         Vault  `json:"vault"`
+}
+
+type Vault struct {
+	Address    string `json:"address"`
+	Token      string `json:"token"`
+	MountPath  string `json:"mount-path"`
+	KeyName    string `json:"key-name"`
+	KeyVersion int    `json:"key-version"`
 }
 
 type IDPorten struct {
@@ -109,6 +119,13 @@ const (
 	FeaturesIDPorten     = "features.idporten"
 	FeaturesAnsattporten = "features.ansattporten"
 	FeaturesMaskinporten = "features.maskinporten"
+
+	DigDirAdminSignerBackend  = "digdir.admin.signer-backend" // "gcpkms" (default) | "vault"
+	DigDirAdminVaultAddress   = "digdir.admin.vault.address"
+	DigDirAdminVaultToken     = "digdir.admin.vault.token" // static-token authentication only; Kubernetes authentication is not implemented
+	DigDirAdminVaultMountPath  = "digdir.admin.vault.mount-path"
+	DigDirAdminVaultKeyName    = "digdir.admin.vault.key-name"
+	DigDirAdminVaultKeyVersion = "digdir.admin.vault.key-version" // must match the key version used to generate cert-chain; Transit does not default to "latest" here on purpose
 )
 
 func init() {
@@ -135,6 +152,13 @@ func init() {
 	flag.String(DigDirAdminScopes, "idporten:dcr.write idporten:dcr.read idporten:scopes.write", "List of space-separated scopes for JWT assertion when authenticating with DigDir self service API.")
 	flag.String(DigDirAdminKmsKeyPath, "projects/<project-id>/locations/<location>/keyRings/<key-ring-name>/cryptoKeys/<key-name>/cryptoKeyVersions/<key-version>", "Resource path to Google KMS key used to sign JWT assertion.")
 	flag.String(DigDirAdminCertChain, "", "Full certificate chain in PEM format for business certificate used to sign JWT assertion.")
+
+	flag.String(DigDirAdminSignerBackend, "gcpkms", "Signer backend used to sign JWT assertion: \"gcpkms\" or \"vault\".")
+	flag.String(DigDirAdminVaultAddress, "", "Vault server address. Required if signer-backend is \"vault\".")
+	flag.String(DigDirAdminVaultToken, "", "Vault token used to authenticate against Vault. Intended for local/dev use only.")
+	flag.String(DigDirAdminVaultMountPath, "transit", "Mount path of the Vault transit secrets engine.")
+	flag.String(DigDirAdminVaultKeyName, "", "Name of the Vault transit key used to sign JWT assertion. Required if signer-backend is \"vault\".")
+	flag.Int(DigDirAdminVaultKeyVersion, 0, "Version of the Vault transit key used to sign JWT assertion. Must match the key version whose public key is embedded in cert-chain; there is no \"latest version\" default. Required if signer-backend is \"vault\".")
 
 	flag.String(DigDirCommonClientName, "ARBEIDS- OG VELFERDSETATEN", "Default name for all provisioned clients. Appears in the login prompt for ID-porten.")
 	flag.String(DigDirCommonClientURI, "https://www.nav.no", "Default client URI for all provisioned clients. Appears in the back-button for the login prompt for ID-porten.")
