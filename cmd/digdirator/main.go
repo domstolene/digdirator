@@ -147,8 +147,10 @@ func setup(ctx context.Context) (*config.Config, error) {
 	switch cfg.DigDir.Admin.SignerBackend {
 	case "vault":
 		required = append(required, config.DigDirAdminVaultAddress, config.DigDirAdminVaultKeyName)
-	default:
+	case "gcpkms":
 		required = append(required, config.DigDirAdminKmsKeyPath)
+	default:
+		return nil, fmt.Errorf("unsupported signer backend %q; expected gcpkms or vault", cfg.DigDir.Admin.SignerBackend)
 	}
 
 	if err = cfg.Validate(required); err != nil {
